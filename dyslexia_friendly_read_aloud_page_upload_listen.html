@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dyslexia‑Friendly Read Aloud</title>
+  <style>
+    :root{
+      --bg:#0f172a;          /* slate-900 */
+      --card:#111827;        /* gray-900 */
+      --muted:#1f2937;       /* gray-800 */
+      --text:#e5e7eb;        /* gray-200 */
+      --accent:#22c55e;      /* green-500 */
+      --accent-2:#38bdf8;    /* sky-400 */
+      --warn:#f59e0b;        /* amber-500 */
+      --danger:#ef4444;      /* red-500 */
+      --highlight:#fde68a;   /* amber-200 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", "Apple Color Emoji","Segoe UI Emoji";
+      background:linear-gradient(180deg, var(--bg), #0b1025 40%);
+      color:var(--text);
+    }
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    .title{font-size:clamp(22px,3vw,32px);font-weight:800;letter-spacing:.2px;margin:8px 0 16px}
+    .subtitle{opacity:.8;margin:0 0 20px;font-size:14px}
+    .card{background:var(--card);border:1px solid #1f2937;padding:18px;border-radius:18px;box-shadow:0 12px 28px rgba(0,0,0,.45)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 260px}
+    label{display:block;font-size:12px;opacity:.9;margin-bottom:6px}
+    input[type="file"], select, input[type="range"], button{
+      width:100%;
+      background:#0b1228; color:var(--text); border:1px solid #26314b;
+      border-radius:12px; padding:10px 12px; outline:none;
+    }
+    select{appearance:none}
+    button{cursor:pointer; font-weight:700; letter-spacing:.2px}
+    button.primary{background:linear-gradient(180deg,#10b981,#059669); border:none}
+    button.secondary{background:#0b1228}
+    button.warn{background:#2b1d07;border:1px solid #8a6209}
+    button.danger{background:#2b0d0d;border:1px solid #7a1b1b}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .controls{display:flex;gap:10px;flex-wrap:wrap}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:var(--muted);border-radius:999px;padding:6px 10px;font-size:12px}
+    .switch{position:relative;width:44px;height:24px;background:#111827;border:1px solid #374151;border-radius:999px;cursor:pointer}
+    .switch input{display:none}
+    .switch span{position:absolute;inset:0;border-radius:999px}
+    .switch .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;background:#e5e7eb;border-radius:50%;transition:transform .2s}
+    .switch input:checked ~ .knob{transform:translateX(20px)}
+
+    .editor{display:grid;grid-template-columns:1fr;gap:12px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap}
+    .viewport{background:#0a1024;border:1px solid #1f2937;border-radius:16px;padding:16px;min-height:260px;line-height:1.7;overflow:auto}
+    .viewport.reading .word-current{background:var(--highlight); color:#1f2937; border-radius:6px}
+
+    /* Dyslexia‑friendly mode */
+    .dyslexia .viewport,
+    .dyslexia textarea{font-family: "OpenDyslexic", "Atkinson Hyperlegible", system-ui, Arial, sans-serif; letter-spacing:.2px}
+    .dyslexia .viewport{font-size:18px; line-height:1.9}
+    .dyslexia .viewport{background:#0b0f1c}
+
+    textarea{
+      width:100%; min-height:140px; background:#0a1024; color:var(--text);
+      border:1px solid #1f2937; border-radius:12px; padding:12px; resize:vertical
+    }
+
+    .foot{opacity:.7;font-size:12px;margin-top:14px}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:#0b1228;border:1px solid #26314b;border-radius:6px;padding:2px 6px}
+
+    @media (prefers-reduced-motion:no-preference){
+      .fade-in{animation:fade .4s ease-out both}
+      @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+    }
+  </style>
+  <!-- Optional: OpenDyslexic font (public CDN). If it fails, fall back to system fonts. -->
+  <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/open-dyslexic" />
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">Dyslexia‑Friendly Read Aloud</h1>
+    <p class="subtitle">Upload a <strong>.txt</strong> file or paste text below. Choose a voice and press <em>Play</em>. The current word will highlight as it’s spoken (supported browsers).</p>
+
+    <div class="card fade-in" role="region" aria-labelledby="uploader">
+      <div class="row">
+        <div class="col">
+          <label id="uploader" for="fileInput">Upload text file (.txt)</label>
+          <input id="fileInput" type="file" accept="text/plain" />
+        </div>
+        <div class="col">
+          <label for="voiceSelect">Voice</label>
+          <select id="voiceSelect" aria-label="Voice select"></select>
+        </div>
+        <div class="col">
+          <label for="rate">Rate <span id="rateVal" aria-live="polite">1.0×</span></label>
+          <input id="rate" type="range" min="0.5" max="1.5" step="0.05" value="1.0" />
+        </div>
+        <div class="col">
+          <label for="pitch">Pitch <span id="pitchVal" aria-live="polite">1.0</span></label>
+          <input id="pitch" type="range" min="0.5" max="2" step="0.05" value="1.0" />
+        </div>
+        <div class="col">
+          <label for="volume">Volume <span id="volumeVal" aria-live="polite">100%</span></label>
+          <input id="volume" type="range" min="0" max="1" step="0.05" value="1" />
+        </div>
+      </div>
+
+      <div class="toolbar" style="margin-top:12px">
+        <div class="pill" title="Toggle dyslexia‑friendly typography">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <span> Dyslexia‑friendly font </span>
+            <div class="switch" aria-hidden="true">
+              <input id="dyslexiaToggle" type="checkbox" />
+              <span></span>
+              <div class="knob"></div>
+            </div>
+          </label>
+        </div>
+        <div class="pill">
+          <label for="fontSize" style="margin:0">Font size</label>
+          <input id="fontSize" type="range" min="14" max="24" step="1" value="18" />
+        </div>
+        <div class="pill">
+          <label for="lineHeight" style="margin:0">Line height</label>
+          <input id="lineHeight" type="range" min="1.4" max="2.2" step="0.1" value="1.9" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card fade-in" style="margin-top:14px">
+      <div class="editor">
+        <label for="textInput">Paste or edit text</label>
+        <textarea id="textInput" placeholder="Paste your text here or upload a .txt file above..."></textarea>
+
+        <div class="controls" aria-label="Playback controls">
+          <button id="playBtn" class="primary" aria-keyshortcuts="Control+P">▶ Play</button>
+          <button id="pauseBtn" class="secondary" disabled aria-keyshortcuts="Space">⏸ Pause</button>
+          <button id="resumeBtn" class="secondary" disabled>⏯ Resume</button>
+          <button id="stopBtn" class="danger" disabled>⏹ Stop</button>
+          <button id="clearBtn" class="warn">🧹 Clear</button>
+        </div>
+
+        <div class="viewport" id="viewport" aria-live="polite" aria-atomic="false" aria-relevant="additions removals text">
+          <p id="previewHelp" style="opacity:.7">Your formatted preview will appear here with live word highlighting during playback.</p>
+        </div>
+        <p class="foot">Tips: <span class="kbd">Ctrl/⌘ + P</span> Play • <span class="kbd">Space</span> Pause/Resume • Voices vary by device/browser. Chrome/Edge generally provide more natural voices.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Capability checks ---
+    if (!('speechSynthesis' in window)) {
+      alert('Your browser does not support speech synthesis. Please use Chrome, Edge, or Safari.');
+    }
+
+    // --- Elements ---
+    const fileInput = document.getElementById('fileInput');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const rate = document.getElementById('rate');
+    const rateVal = document.getElementById('rateVal');
+    const pitch = document.getElementById('pitch');
+    const pitchVal = document.getElementById('pitchVal');
+    const volume = document.getElementById('volume');
+    const volumeVal = document.getElementById('volumeVal');
+    const dyslexiaToggle = document.getElementById('dyslexiaToggle');
+    const fontSize = document.getElementById('fontSize');
+    const lineHeight = document.getElementById('lineHeight');
+
+    const textInput = document.getElementById('textInput');
+    const viewport = document.getElementById('viewport');
+    const previewHelp = document.getElementById('previewHelp');
+
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    // --- State ---
+    let voices = [];
+    let utterance = null;
+    let preparedText = '';
+    let wordSpans = [];
+
+    // --- Helpers ---
+    function savePrefs(){
+      const prefs = {
+        voiceURI: voiceSelect.value,
+        rate: +rate.value,
+        pitch: +pitch.value,
+        volume: +volume.value,
+        dyslexia: dyslexiaToggle.checked,
+        fontSize: +fontSize.value,
+        lineHeight: +lineHeight.value,
+      };
+      localStorage.setItem('tts_prefs', JSON.stringify(prefs));
+    }
+    function loadPrefs(){
+      try{
+        const p = JSON.parse(localStorage.getItem('tts_prefs')||'{}');
+        if(p.voiceURI) voiceSelect.value = p.voiceURI;
+        if(p.rate) rate.value = p.rate;
+        if(p.pitch) pitch.value = p.pitch;
+        if(p.volume !== undefined) volume.value = p.volume;
+        if(p.dyslexia) document.body.classList.add('dyslexia');
+        dyslexiaToggle.checked = !!p.dyslexia;
+        if(p.fontSize) fontSize.value = p.fontSize;
+        if(p.lineHeight) lineHeight.value = p.lineHeight;
+        reflectUIValues();
+      }catch(e){/* ignore */}
+    }
+    function reflectUIValues(){
+      rateVal.textContent = `${Number(rate.value).toFixed(2)}×`;
+      pitchVal.textContent = Number(pitch.value).toFixed(2);
+      volumeVal.textContent = `${Math.round(volume.value*100)}%`;
+      viewport.style.fontSize = `${fontSize.value}px`;
+      viewport.style.lineHeight = lineHeight.value;
+    }
+
+    function populateVoices(){
+      voices = speechSynthesis.getVoices();
+      voiceSelect.innerHTML = '';
+      // Prefer local voices; group by language
+      const sorted = voices.slice().sort((a,b)=> (a.lang||'').localeCompare(b.lang||'') || (a.name||'').localeCompare(b.name||''));
+      for(const v of sorted){
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} – ${v.lang}${v.localService? ' (local)': ''}`;
+        voiceSelect.appendChild(opt);
+      }
+      // try to select an en voice by default
+      const firstEn = sorted.find(v=>/^en[-_]/i.test(v.lang));
+      if(firstEn) voiceSelect.value = firstEn.voiceURI;
+      // apply saved preference if any
+      const saved = JSON.parse(localStorage.getItem('tts_prefs')||'{}');
+      if(saved.voiceURI && sorted.some(v=>v.voiceURI===saved.voiceURI)) voiceSelect.value = saved.voiceURI;
+    }
+
+    if (typeof speechSynthesis !== 'undefined'){
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    // --- File upload (.txt only for simplicity & privacy) ---
+    fileInput.addEventListener('change', async (e)=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      if(f.type && f.type !== 'text/plain'){
+        alert('Please upload a plain text (.txt) file.');
+        fileInput.value = '';
+        return;
+      }
+      const text = await f.text();
+      textInput.value = text;
+      buildPreview(text);
+    });
+
+    // --- Build preview with word spans for highlighting ---
+    function sanitize(str){
+      const div=document.createElement('div');
+      div.textContent = str; // escape HTML
+      return div.innerHTML;
+    }
+    function buildPreview(text){
+      preparedText = text.replace(/\s+/g,' ').trim();
+      if(!preparedText){
+        viewport.innerHTML = '<p id="previewHelp" style="opacity:.7">Your formatted preview will appear here with live word highlighting during playback.</p>';
+        wordSpans = [];
+        return;
+      }
+      const words = preparedText.split(/(\s+)/); // keep spaces to preserve indices
+      const frag = document.createDocumentFragment();
+      wordSpans = [];
+      words.forEach((token)=>{
+        if(/\s+/.test(token)){
+          frag.appendChild(document.createTextNode(token));
+        } else {
+          const span = document.createElement('span');
+          span.textContent = token;
+          span.className = 'word';
+          wordSpans.push(span);
+          frag.appendChild(span);
+        }
+      });
+      viewport.innerHTML = '';
+      viewport.appendChild(frag);
+      previewHelp?.remove();
+    }
+
+    textInput.addEventListener('input', (e)=> buildPreview(e.target.value));
+
+    // --- Playback logic ---
+    function resetHighlight(){
+      viewport.classList.remove('reading');
+      wordSpans.forEach(s=> s.classList.remove('word-current'));
+    }
+    function setButtons(state){
+      // state: idle | playing | paused
+      if(state==='idle'){
+        playBtn.disabled = false; pauseBtn.disabled = true; resumeBtn.disabled = true; stopBtn.disabled = true;
+      } else if(state==='playing'){
+        playBtn.disabled = true; pauseBtn.disabled = false; resumeBtn.disabled = true; stopBtn.disabled = false;
+      } else if(state==='paused'){
+        playBtn.disabled = true; pauseBtn.disabled = true; resumeBtn.disabled = false; stopBtn.disabled = false;
+      }
+    }
+
+    function speak(text){
+      if(!text){ alert('Please paste or upload some text first.'); return; }
+      speechSynthesis.cancel(); // stop previous
+      resetHighlight();
+
+      utterance = new SpeechSynthesisUtterance(text);
+      const v = voices.find(v=> v.voiceURI === voiceSelect.value);
+      if(v){ utterance.voice = v; }
+      utterance.rate = parseFloat(rate.value);
+      utterance.pitch = parseFloat(pitch.value);
+      utterance.volume = parseFloat(volume.value);
+
+      viewport.classList.add('reading');
+
+      let lastIdx = -1;
+      utterance.onboundary = (e)=>{
+        if(e.name === 'word' || e.charIndex !== undefined){
+          const idx = e.charIndex || 0; // index in text
+          // Map char index to word index by walking cumulative length
+          // We built preparedText with single spaces; wordSpans reflects non-space tokens
+          // Build a quick mapping once
+        }
+      };
+
+      // Efficient boundary -> word mapping
+      const map = (function(){
+        const segments = preparedText.split(/(\s+)/);
+        const boundaries = [];
+        let pos = 0; let wIndex = -1;
+        for(const seg of segments){
+          const isSpace = /\s+/.test(seg);
+          if(!isSpace){ wIndex++; boundaries.push({start:pos, end:pos+seg.length, wIndex}); }
+          pos += seg.length;
+        }
+        return function(charIdx){
+          // binary search by start
+          let lo=0, hi=boundaries.length-1, ans=0;
+          while(lo<=hi){
+            const mid=(lo+hi)>>1;
+            const b=boundaries[mid];
+            if(charIdx < b.start) hi=mid-1; else { ans=mid; if(charIdx>=b.end) lo=mid+1; else break; }
+          }
+          return boundaries[Math.min(ans, boundaries.length-1)]?.wIndex ?? 0;
+        };
+      })();
+
+      utterance.onboundary = (e)=>{
+        if(typeof e.charIndex !== 'number') return;
+        const wordIndex = map(e.charIndex);
+        if(wordIndex !== lastIdx){
+          if(wordSpans[lastIdx]) wordSpans[lastIdx].classList.remove('word-current');
+          if(wordSpans[wordIndex]){
+            wordSpans[wordIndex].classList.add('word-current');
+            // ensure visible
+            const el = wordSpans[wordIndex];
+            const vpRect = viewport.getBoundingClientRect();
+            const elRect = el.getBoundingClientRect();
+            if(elRect.top < vpRect.top + 24 || elRect.bottom > vpRect.bottom - 24){
+              el.scrollIntoView({block:'center', behavior:'smooth'});
+            }
+          }
+          lastIdx = wordIndex;
+        }
+      };
+
+      utterance.onstart = ()=> setButtons('playing');
+      utterance.onpause = ()=> setButtons('paused');
+      utterance.onresume = ()=> setButtons('playing');
+      utterance.onend = ()=> { setButtons('idle'); resetHighlight(); };
+      utterance.onerror = (e)=> { console.error(e); setButtons('idle'); resetHighlight(); alert('Speech error. Try another voice or browser.'); };
+
+      speechSynthesis.speak(utterance);
+    }
+
+    playBtn.addEventListener('click', ()=> speak(preparedText || textInput.value));
+    pauseBtn.addEventListener('click', ()=> { speechSynthesis.pause(); });
+    resumeBtn.addEventListener('click', ()=> { speechSynthesis.resume(); });
+    stopBtn.addEventListener('click', ()=> { speechSynthesis.cancel(); setButtons('idle'); resetHighlight(); });
+    clearBtn.addEventListener('click', ()=> { textInput.value=''; buildPreview(''); speechSynthesis.cancel(); setButtons('idle'); });
+
+    // enable/disable buttons on speech events
+    document.addEventListener('visibilitychange', ()=>{
+      // keep state roughly in sync
+      if(speechSynthesis.speaking){
+        setButtons(speechSynthesis.paused ? 'paused' : 'playing');
+      } else setButtons('idle');
+    });
+
+    // keyboard shortcuts
+    document.addEventListener('keydown', (e)=>{
+      if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='p'){ e.preventDefault(); playBtn.click(); }
+      if(e.code==='Space'){ if(speechSynthesis.speaking){ e.preventDefault(); speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); } }
+    });
+
+    // UI bindings
+    rate.addEventListener('input', ()=>{ reflectUIValues(); savePrefs(); });
+    pitch.addEventListener('input', ()=>{ reflectUIValues(); savePrefs(); });
+    volume.addEventListener('input', ()=>{ reflectUIValues(); savePrefs(); });
+    voiceSelect.addEventListener('change', savePrefs);
+
+    dyslexiaToggle.addEventListener('change', ()=>{
+      document.body.classList.toggle('dyslexia', dyslexiaToggle.checked);
+      savePrefs();
+    });
+    fontSize.addEventListener('input', ()=>{ reflectUIValues(); savePrefs(); });
+    lineHeight.addEventListener('input', ()=>{ reflectUIValues(); savePrefs(); });
+
+    // initial
+    reflectUIValues();
+    loadPrefs();
+    setButtons('idle');
+
+    // Rebuild preview on first load
+    buildPreview(textInput.value);
+  </script>
+</body>
+</html>
